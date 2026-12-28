@@ -8,10 +8,8 @@ define <vscale x 2 x float> @splice_right_insert0_nxv2f32(<vscale x 2 x float> %
 ; CHECK-LABEL: splice_right_insert0_nxv2f32:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetvli a0, zero, e32, m1, ta, ma
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
-; CHECK-NEXT:    vsetvli zero, zero, e32, m1, tu, ma
-; CHECK-NEXT:    vfmv.s.f v9, fa0
-; CHECK-NEXT:    vmv1r.v v8, v9
+; CHECK-NEXT:    vfslide1up.vf v9, v8, fa0
+; CHECK-NEXT:    vmv.v.v v8, v9
 ; CHECK-NEXT:    ret
   %s = call <vscale x 2 x float> @llvm.vector.splice.right(<vscale x 2 x float> poison, <vscale x 2 x float> %v, i32 1)
   %r = insertelement <vscale x 2 x float> %s, float %x, i64 0
@@ -22,10 +20,8 @@ define <vscale x 4 x float> @splice_right_insert0_nxv4f32(<vscale x 4 x float> %
 ; CHECK-LABEL: splice_right_insert0_nxv4f32:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetvli a0, zero, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
-; CHECK-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; CHECK-NEXT:    vfmv.s.f v10, fa0
-; CHECK-NEXT:    vmv2r.v v8, v10
+; CHECK-NEXT:    vfslide1up.vf v10, v8, fa0
+; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %s = call <vscale x 4 x float> @llvm.vector.splice.right(<vscale x 4 x float> poison, <vscale x 4 x float> %v, i32 1)
   %r = insertelement <vscale x 4 x float> %s, float %x, i64 0
@@ -36,10 +32,8 @@ define <vscale x 4 x i32> @splice_right_insert0_nxv4i32(<vscale x 4 x i32> %v, i
 ; CHECK-LABEL: splice_right_insert0_nxv4i32:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetvli a1, zero, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
-; CHECK-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; CHECK-NEXT:    vmv.s.x v10, a0
-; CHECK-NEXT:    vmv2r.v v8, v10
+; CHECK-NEXT:    vslide1up.vx v10, v8, a0
+; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %s = call <vscale x 4 x i32> @llvm.vector.splice.right(<vscale x 4 x i32> poison, <vscale x 4 x i32> %v, i32 1)
   %r = insertelement <vscale x 4 x i32> %s, i32 %x, i64 0
@@ -50,20 +44,16 @@ define <vscale x 4 x half> @splice_right_insert0_nxv4f16(<vscale x 4 x half> %v,
 ; ZVFH-LABEL: splice_right_insert0_nxv4f16:
 ; ZVFH:       # %bb.0:
 ; ZVFH-NEXT:    vsetvli a0, zero, e16, m1, ta, ma
-; ZVFH-NEXT:    vslideup.vi v9, v8, 1
-; ZVFH-NEXT:    vsetvli zero, zero, e16, m1, tu, ma
-; ZVFH-NEXT:    vfmv.s.f v9, fa0
-; ZVFH-NEXT:    vmv1r.v v8, v9
+; ZVFH-NEXT:    vfslide1up.vf v9, v8, fa0
+; ZVFH-NEXT:    vmv.v.v v8, v9
 ; ZVFH-NEXT:    ret
 ;
 ; ZVFHMIN-LABEL: splice_right_insert0_nxv4f16:
 ; ZVFHMIN:       # %bb.0:
 ; ZVFHMIN-NEXT:    fmv.x.h a0, fa0
 ; ZVFHMIN-NEXT:    vsetvli a1, zero, e16, m1, ta, ma
-; ZVFHMIN-NEXT:    vslideup.vi v9, v8, 1
-; ZVFHMIN-NEXT:    vsetvli zero, zero, e16, m1, tu, ma
-; ZVFHMIN-NEXT:    vmv.s.x v9, a0
-; ZVFHMIN-NEXT:    vmv1r.v v8, v9
+; ZVFHMIN-NEXT:    vslide1up.vx v9, v8, a0
+; ZVFHMIN-NEXT:    vmv.v.v v8, v9
 ; ZVFHMIN-NEXT:    ret
   %s = call <vscale x 4 x half> @llvm.vector.splice.right(<vscale x 4 x half> poison, <vscale x 4 x half> %v, i32 1)
   %r = insertelement <vscale x 4 x half> %s, half %x, i64 0
@@ -84,10 +74,8 @@ define <vscale x 2 x i64> @splice_right_insert0_nxv2i64(<vscale x 2 x i64> %v, i
 ; RV64-LABEL: splice_right_insert0_nxv2i64:
 ; RV64:       # %bb.0:
 ; RV64-NEXT:    vsetvli a1, zero, e64, m2, ta, ma
-; RV64-NEXT:    vslideup.vi v10, v8, 1
-; RV64-NEXT:    vsetvli zero, zero, e64, m2, tu, ma
-; RV64-NEXT:    vmv.s.x v10, a0
-; RV64-NEXT:    vmv2r.v v8, v10
+; RV64-NEXT:    vslide1up.vx v10, v8, a0
+; RV64-NEXT:    vmv.v.v v8, v10
 ; RV64-NEXT:    ret
   %s = call <vscale x 2 x i64> @llvm.vector.splice.right(<vscale x 2 x i64> poison, <vscale x 2 x i64> %v, i32 1)
   %r = insertelement <vscale x 2 x i64> %s, i64 %x, i64 0
@@ -98,20 +86,16 @@ define <vscale x 2 x i64> @splice_right_insert0_nxv2i64_sext(<vscale x 2 x i64> 
 ; RV32-LABEL: splice_right_insert0_nxv2i64_sext:
 ; RV32:       # %bb.0:
 ; RV32-NEXT:    vsetvli a1, zero, e64, m2, ta, ma
-; RV32-NEXT:    vslideup.vi v10, v8, 1
-; RV32-NEXT:    vsetvli zero, zero, e64, m2, tu, ma
-; RV32-NEXT:    vmv.s.x v10, a0
-; RV32-NEXT:    vmv2r.v v8, v10
+; RV32-NEXT:    vslide1up.vx v10, v8, a0
+; RV32-NEXT:    vmv.v.v v8, v10
 ; RV32-NEXT:    ret
 ;
 ; RV64-LABEL: splice_right_insert0_nxv2i64_sext:
 ; RV64:       # %bb.0:
-; RV64-NEXT:    vsetvli a1, zero, e64, m2, ta, ma
-; RV64-NEXT:    vslideup.vi v10, v8, 1
 ; RV64-NEXT:    sext.w a0, a0
-; RV64-NEXT:    vsetvli zero, zero, e64, m2, tu, ma
-; RV64-NEXT:    vmv.s.x v10, a0
-; RV64-NEXT:    vmv2r.v v8, v10
+; RV64-NEXT:    vsetvli a1, zero, e64, m2, ta, ma
+; RV64-NEXT:    vslide1up.vx v10, v8, a0
+; RV64-NEXT:    vmv.v.v v8, v10
 ; RV64-NEXT:    ret
   %ext = sext i32 %x to i64
   %s = call <vscale x 2 x i64> @llvm.vector.splice.right(<vscale x 2 x i64> poison, <vscale x 2 x i64> %v, i32 1)
@@ -122,14 +106,8 @@ define <vscale x 2 x i64> @splice_right_insert0_nxv2i64_sext(<vscale x 2 x i64> 
 define <vscale x 4 x i32> @splice_right_insert0_nxv4i32_nonundef(<vscale x 4 x i32> %a, <vscale x 4 x i32> %v, i32 %x) {
 ; CHECK-LABEL: splice_right_insert0_nxv4i32_nonundef:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    csrr a1, vlenb
-; CHECK-NEXT:    srli a1, a1, 1
-; CHECK-NEXT:    addi a1, a1, -1
-; CHECK-NEXT:    vsetvli a2, zero, e32, m2, ta, ma
-; CHECK-NEXT:    vslidedown.vx v8, v8, a1
-; CHECK-NEXT:    vslideup.vi v8, v10, 1
-; CHECK-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; CHECK-NEXT:    vmv.s.x v8, a0
+; CHECK-NEXT:    vsetvli a1, zero, e32, m2, ta, ma
+; CHECK-NEXT:    vslide1up.vx v8, v10, a0
 ; CHECK-NEXT:    ret
   %s = call <vscale x 4 x i32> @llvm.vector.splice.right(<vscale x 4 x i32> %a, <vscale x 4 x i32> %v, i32 1)
   %r = insertelement <vscale x 4 x i32> %s, i32 %x, i64 0
@@ -186,10 +164,8 @@ define <vscale x 4 x i32> @vp_splice_insert0_nxv4i32_nonzero_vl(<vscale x 4 x i3
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    ori a1, a2, 1
 ; CHECK-NEXT:    vsetvli zero, a1, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
-; CHECK-NEXT:    vsetvli a1, zero, e32, m2, tu, ma
-; CHECK-NEXT:    vmv.s.x v10, a0
-; CHECK-NEXT:    vmv2r.v v8, v10
+; CHECK-NEXT:    vslide1up.vx v10, v8, a0
+; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %evl2_nz = or i32 %evl2, 1
   %s = call <vscale x 4 x i32> @llvm.experimental.vp.splice.nxv4i32(<vscale x 4 x i32> poison, <vscale x 4 x i32> %v, i32 -1, <vscale x 4 x i1> splat (i1 1), i32 %evl1, i32 %evl2_nz)
@@ -244,11 +220,9 @@ define <vscale x 4 x i32> @vp_splice_insert0_nxv4i32_masked_neg(<vscale x 4 x i3
 define <vscale x 4 x i32> @vmvsx_vp_splice_nxv4i32_nonzero_vl(<vscale x 4 x i32> %v, i32 %x, i32 zeroext %evl) {
 ; CHECK-LABEL: vmvsx_vp_splice_nxv4i32_nonzero_vl:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetivli zero, 1, e32, m1, ta, ma
-; CHECK-NEXT:    vmv.s.x v10, a0
-; CHECK-NEXT:    ori a0, a1, 1
-; CHECK-NEXT:    vsetvli zero, a0, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
+; CHECK-NEXT:    ori a1, a1, 1
+; CHECK-NEXT:    vsetvli zero, a1, e32, m2, ta, ma
+; CHECK-NEXT:    vslide1up.vx v10, v8, a0
 ; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %evl_nz = or i32 %evl, 1
@@ -261,8 +235,7 @@ define <vscale x 4 x i32> @vmvsx_vp_splice_nxv4i32_same_dynvl(<vscale x 4 x i32>
 ; CHECK-LABEL: vmvsx_vp_splice_nxv4i32_same_dynvl:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetvli zero, a1, e32, m2, ta, ma
-; CHECK-NEXT:    vmv.s.x v10, a0
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
+; CHECK-NEXT:    vslide1up.vx v10, v8, a0
 ; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %evl32 = zext i16 %evl to i32
@@ -275,10 +248,8 @@ define <vscale x 4 x i32> @vmvsx_vp_splice_nxv4i32_same_dynvl(<vscale x 4 x i32>
 define <vscale x 4 x i32> @vmvsx_vp_splice_nxv4i32_same_dynvl_nonundef(<vscale x 4 x i32> %p, <vscale x 4 x i32> %v, i32 %x, i16 zeroext %evl) {
 ; CHECK-LABEL: vmvsx_vp_splice_nxv4i32_same_dynvl_nonundef:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetvli zero, a1, e32, m1, tu, ma
-; CHECK-NEXT:    vmv.s.x v8, a0
-; CHECK-NEXT:    vsetvli zero, a1, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v8, v10, 1
+; CHECK-NEXT:    vsetvli zero, a1, e32, m2, tu, ma
+; CHECK-NEXT:    vslide1up.vx v8, v10, a0
 ; CHECK-NEXT:    ret
   %evl32 = zext i16 %evl to i32
   %vl = zext i16 %evl to iXLen
@@ -333,11 +304,9 @@ define <vscale x 4 x i32> @vmvsx_vp_splice_nxv4i32_vl1_neg(<vscale x 4 x i32> %v
 define <vscale x 4 x float> @vfmvsf_vp_splice_nxv4f32_nonzero_vl(<vscale x 4 x float> %v, float %x, i32 zeroext %evl) {
 ; CHECK-LABEL: vfmvsf_vp_splice_nxv4f32_nonzero_vl:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetivli zero, 1, e32, m1, ta, ma
-; CHECK-NEXT:    vfmv.s.f v10, fa0
 ; CHECK-NEXT:    ori a0, a0, 1
 ; CHECK-NEXT:    vsetvli zero, a0, e32, m2, ta, ma
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
+; CHECK-NEXT:    vfslide1up.vf v10, v8, fa0
 ; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %evl_nz = or i32 %evl, 1

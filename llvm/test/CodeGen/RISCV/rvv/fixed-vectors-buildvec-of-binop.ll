@@ -469,11 +469,10 @@ define <8 x i32> @add_constant_rhs_8xi32_vector_in(<8 x i32> %vin, i32 %a, i32 %
 ; CHECK-LABEL: add_constant_rhs_8xi32_vector_in:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    addi a1, a1, 25
-; CHECK-NEXT:    addi a0, a0, 23
 ; CHECK-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; CHECK-NEXT:    vmv.s.x v8, a0
 ; CHECK-NEXT:    vmv.s.x v10, a1
-; CHECK-NEXT:    vslideup.vi v8, v10, 1
+; CHECK-NEXT:    addi a0, a0, 23
+; CHECK-NEXT:    vslide1up.vx v8, v10, a0
 ; CHECK-NEXT:    addi a2, a2, 1
 ; CHECK-NEXT:    vmv.s.x v10, a2
 ; CHECK-NEXT:    vsetivli zero, 3, e32, m1, tu, ma

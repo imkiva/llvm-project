@@ -12003,6 +12003,25 @@ getSmallestVTForIndex(MVT VecVT, unsigned MaxIdx, SDLoc DL, SelectionDAG &DAG,
 // original vector (with an undisturbed tail policy for elements >= VL), we
 // achieve the desired result of leaving all elements untouched except the one
 // at VL-1, which is replaced with the desired value.
+static bool isVLMax(SDValue VL) {
+  return (isa<RegisterSDNode>(VL) &&
+          cast<RegisterSDNode>(VL)->getReg() == RISCV::X0) ||
+         isAllOnesConstant(VL);
+}
+
+static bool isNonZeroAVL(SDValue AVL, const SelectionDAG *DAG = nullptr) {
+  if (isVLMax(AVL))
+    return true;
+  if (auto *ImmAVL = dyn_cast<ConstantSDNode>(AVL))
+    return !ImmAVL->isZero();
+  return DAG && DAG->isKnownNeverZero(AVL);
+}
+
+static bool isAllOnesMask(SDValue Mask) {
+  return Mask.getOpcode() == RISCVISD::VMSET_VL ||
+         ISD::isConstantSplatVectorAllOnes(Mask);
+}
+
 SDValue RISCVTargetLowering::lowerINSERT_VECTOR_ELT(SDValue Op,
                                                     SelectionDAG &DAG) const {
   SDLoc DL(Op);
@@ -12094,6 +12113,77 @@ SDValue RISCVTargetLowering::lowerINSERT_VECTOR_ELT(SDValue Op,
     return SDValue();
   }
 
+  bool IsLegalInsert = Subtarget.is64Bit() || Val.getValueType() != MVT::i64;
+  // Even i64-element vectors on RV32 can be lowered without scalar
+  // legalization if the most-significant 32 bits of the value are not affected
+  // by the sign-extension of the lower 32 bits. This applies to i32 constants
+  // and sign_extend of i32 values.
+  if (!IsLegalInsert) {
+    if (isa<ConstantSDNode>(Val)) {
+      const auto *CVal = cast<ConstantSDNode>(Val);
+      if (isInt<32>(CVal->getSExtValue())) {
+        IsLegalInsert = true;
+        Val = DAG.getSignedConstant(CVal->getSExtValue(), DL, MVT::i32);
+      }
+    } else if (Val.getOpcode() == ISD::SIGN_EXTEND &&
+               Val.getOperand(0).getValueType() == MVT::i32) {
+      IsLegalInsert = true;
+      Val = Val.getOperand(0);
+    }
+  }
+
+  // Fold insert_vector_elt (vector_splice_right _, Src, 1), Val, 0 and
+  // insert_vector_elt (vslideup_vl Passthru, Src, 1, AllOnesMask, SlideVL,
+  // Policy), Val, 0 into v(f)slide1up_vl.
+  if (IsLegalInsert && VecVT.isScalableVector() && isNullConstant(Idx)) {
+    SDValue SlideUp = Vec;
+    bool Bitcasted = false;
+    if (SlideUp.getOpcode() == ISD::BITCAST && SlideUp.hasOneUse() &&
+        SlideUp.getOperand(0).getValueType().isScalableVector() &&
+        SlideUp.getOperand(0).getValueType().getVectorElementCount() ==
+            VecVT.getVectorElementCount()) {
+      SlideUp = SlideUp.getOperand(0);
+      Bitcasted = true;
+    }
+
+    SDValue NewPassthru, SlideSrc, SlideMask, SlideVL;
+    if (SlideUp.getOpcode() == ISD::VECTOR_SPLICE_RIGHT &&
+        SlideUp.hasOneUse() && isOneConstant(SlideUp.getOperand(2))) {
+      NewPassthru = DAG.getUNDEF(VecVT);
+      SlideSrc = SlideUp.getOperand(1);
+      std::tie(SlideMask, SlideVL) =
+          getDefaultScalableVLOps(VecVT, DL, DAG, Subtarget);
+    } else if (SlideUp.getOpcode() == RISCVISD::VSLIDEUP_VL &&
+               SlideUp.hasOneUse() && isOneConstant(SlideUp.getOperand(2)) &&
+               isAllOnesMask(SlideUp.getOperand(3)) &&
+               isNonZeroAVL(SlideUp.getOperand(4), &DAG) &&
+               !isOneConstant(SlideUp.getOperand(4))) {
+      SlideSrc = SlideUp.getOperand(1);
+      SlideMask = SlideUp.getOperand(3);
+      SlideVL = SlideUp.getOperand(4);
+      SDValue OrigPassthru = SlideUp.getOperand(0);
+      unsigned Policy =
+          cast<ConstantSDNode>(SlideUp.getOperand(5))->getZExtValue();
+      bool PassthruDead = OrigPassthru.isUndef() || isVLMax(SlideVL) ||
+                          (Policy & RISCVVType::TAIL_AGNOSTIC) != 0;
+      NewPassthru = PassthruDead
+                        ? DAG.getUNDEF(VecVT)
+                        : (Bitcasted ? DAG.getBitcast(VecVT, OrigPassthru)
+                                     : OrigPassthru);
+    }
+
+    if (SlideSrc) {
+      if (Bitcasted)
+        SlideSrc = DAG.getBitcast(VecVT, SlideSrc);
+      unsigned Opc = VecVT.isFloatingPoint() ? RISCVISD::VFSLIDE1UP_VL
+                                             : RISCVISD::VSLIDE1UP_VL;
+      if (!VecVT.isFloatingPoint())
+        Val = DAG.getNode(ISD::ANY_EXTEND, DL, XLenVT, Val);
+      return DAG.getNode(Opc, DL, VecVT, NewPassthru, SlideSrc, Val, SlideMask,
+                         SlideVL);
+    }
+  }
+
   MVT ContainerVT = VecVT;
   // If the operand is a fixed-length vector, convert to a scalable one.
   if (VecVT.isFixedLengthVector()) {
@@ -12130,25 +12220,6 @@ SDValue RISCVTargetLowering::lowerINSERT_VECTOR_ELT(SDValue Op,
 
     if (AlignedIdx)
       Vec = DAG.getExtractSubvector(DL, ContainerVT, Vec, *AlignedIdx);
-  }
-
-  bool IsLegalInsert = Subtarget.is64Bit() || Val.getValueType() != MVT::i64;
-  // Even i64-element vectors on RV32 can be lowered without scalar
-  // legalization if the most-significant 32 bits of the value are not affected
-  // by the sign-extension of the lower 32 bits. This applies to i32 constants
-  // and sign_extend of i32 values.
-  if (!IsLegalInsert) {
-    if (isa<ConstantSDNode>(Val)) {
-      const auto *CVal = cast<ConstantSDNode>(Val);
-      if (isInt<32>(CVal->getSExtValue())) {
-        IsLegalInsert = true;
-        Val = DAG.getSignedConstant(CVal->getSExtValue(), DL, MVT::i32);
-      }
-    } else if (Val.getOpcode() == ISD::SIGN_EXTEND &&
-               Val.getOperand(0).getValueType() == MVT::i32) {
-      IsLegalInsert = true;
-      Val = Val.getOperand(0);
-    }
   }
 
   auto [Mask, VL] = getDefaultVLOps(VecVT, ContainerVT, DL, DAG, Subtarget);
@@ -14975,13 +15046,6 @@ SDValue RISCVTargetLowering::lowerVectorMaskVecReduction(SDValue Op,
   // can simply include the start value.
   unsigned BaseOpc = ISD::getVecReduceBaseOpcode(Op.getOpcode());
   return DAG.getNode(BaseOpc, DL, Op.getValueType(), SetCC, Op.getOperand(0));
-}
-
-static bool isNonZeroAVL(SDValue AVL) {
-  auto *RegisterAVL = dyn_cast<RegisterSDNode>(AVL);
-  auto *ImmAVL = dyn_cast<ConstantSDNode>(AVL);
-  return (RegisterAVL && RegisterAVL->getReg() == RISCV::X0) ||
-         (ImmAVL && ImmAVL->getZExtValue() >= 1);
 }
 
 /// Helper to lower a reduction sequence of the form:
@@ -24324,10 +24388,80 @@ static SDValue performVECTOR_INTERLEAVECombine(SDNode *N, SelectionDAG &DAG) {
   return DAG.getMergeValues(Operands, DL);
 }
 
-static bool isVLMax(SDValue VL) {
-  return (isa<RegisterSDNode>(VL) &&
-          cast<RegisterSDNode>(VL)->getReg() == RISCV::X0) ||
-         isAllOnesConstant(VL);
+// Combine vslideup_vl (v(f)mv.s OrigPassthru, Scalar, MVVL), Src, 1,
+// AllOnesMask, SlideVL, Policy into v(f)slide1up_vl.
+static SDValue combineVSlideUpWithScalarMove(SDNode *N, SelectionDAG &DAG) {
+  SDValue Passthru = N->getOperand(0);
+  SDValue SlideSrc = N->getOperand(1);
+  SDValue SlideUpOffset = N->getOperand(2);
+  SDValue SlideUpMask = N->getOperand(3);
+  SDValue SlideUpVL = N->getOperand(4);
+
+  if (!isOneConstant(SlideUpOffset) || isOneConstant(SlideUpVL) ||
+      !isAllOnesMask(SlideUpMask))
+    return SDValue();
+
+  MVT VecVT = N->getSimpleValueType(0);
+  SDValue Cur = Passthru;
+  if (Cur.getOpcode() == ISD::BITCAST && Cur.hasOneUse() &&
+      Cur.getOperand(0).getValueType().isScalableVector() &&
+      Cur.getOperand(0).getValueType().getVectorElementCount() ==
+          VecVT.getVectorElementCount())
+    Cur = Cur.getOperand(0);
+
+  MVT OpVT = Cur.getSimpleValueType();
+  unsigned Policy = cast<ConstantSDNode>(N->getOperand(5))->getZExtValue();
+  bool IsTailAgnostic = (Policy & RISCVVType::TAIL_AGNOSTIC) != 0;
+  bool SlideVLNonZero = isNonZeroAVL(SlideUpVL, &DAG);
+  bool PassthruDead = isVLMax(SlideUpVL) || (IsTailAgnostic && SlideVLNonZero);
+
+  auto IsScalarMove = [](SDValue V) {
+    return (V.getOpcode() == RISCVISD::VMV_S_X_VL ||
+            V.getOpcode() == RISCVISD::VFMV_S_F_VL) &&
+           V.hasOneUse();
+  };
+
+  SDValue MVNode;
+  SDValue OrigPassthru;
+  if (Cur.getOpcode() == ISD::INSERT_SUBVECTOR && Cur.hasOneUse() &&
+      isNullConstant(Cur.getOperand(2)) && IsScalarMove(Cur.getOperand(1))) {
+    SDValue OuterPassthru = Cur.getOperand(0);
+    SDValue Sub = Cur.getOperand(1);
+    SDValue SubPassthru = Sub.getOperand(0);
+    if (PassthruDead || (OuterPassthru.isUndef() && SubPassthru.isUndef())) {
+      MVNode = Sub;
+      OrigPassthru = DAG.getUNDEF(OpVT);
+    } else if (!OuterPassthru.isUndef() &&
+               SubPassthru.getOpcode() == ISD::EXTRACT_SUBVECTOR &&
+               SubPassthru.getOperand(0) == OuterPassthru &&
+               isNullConstant(SubPassthru.getOperand(1))) {
+      MVNode = Sub;
+      OrigPassthru = OuterPassthru;
+    }
+  } else if (IsScalarMove(Cur)) {
+    MVNode = Cur;
+    OrigPassthru = Cur.getOperand(0);
+  }
+
+  if (!MVNode)
+    return SDValue();
+
+  SDValue Scalar = MVNode.getOperand(1);
+  SDValue MVVL = MVNode.getOperand(2);
+  if (!(SlideVLNonZero && isNonZeroAVL(MVVL, &DAG)) && SlideUpVL != MVVL)
+    return SDValue();
+
+  SDLoc DL(N);
+  SDValue NewPassthru = (OrigPassthru.isUndef() || PassthruDead)
+                            ? DAG.getUNDEF(OpVT)
+                            : OrigPassthru;
+  SDValue NewSrc = (OpVT != VecVT) ? DAG.getBitcast(OpVT, SlideSrc) : SlideSrc;
+  unsigned Slide1Opc = (MVNode.getOpcode() == RISCVISD::VFMV_S_F_VL)
+                           ? RISCVISD::VFSLIDE1UP_VL
+                           : RISCVISD::VSLIDE1UP_VL;
+  SDValue Res = DAG.getNode(Slide1Opc, DL, OpVT, NewPassthru, NewSrc, Scalar,
+                            SlideUpMask, SlideUpVL);
+  return (OpVT != VecVT) ? DAG.getBitcast(VecVT, Res) : Res;
 }
 
 static SDValue performVSlideUpDownCombine(SDNode *N, SelectionDAG &DAG,
@@ -24351,46 +24485,43 @@ static SDValue performVSlideUpDownCombine(SDNode *N, SelectionDAG &DAG,
     SDValue SlideUpMask = N->getOperand(3);
     SDValue SlideUpVL = N->getOperand(4);
 
-    if (SlideDown.getOpcode() != RISCVISD::VSLIDEDOWN_VL)
-      return SDValue();
-
-    SDValue SlideDownPassthru = SlideDown->getOperand(0);
-    SDValue SlideDownVal = SlideDown->getOperand(1);
-    SDValue SlideDownOffset = SlideDown->getOperand(2);
-    SDValue SlideDownMask = SlideDown->getOperand(3);
-    SDValue SlideDownVL = SlideDown->getOperand(4);
-    if (!SlideDownPassthru.isUndef() || SlideDownVal != N->getOperand(0) ||
-        SlideDownOffset != SlideUpOffset)
-      return SDValue();
-
-    // Check VLs.
-    // First, we need to worry about the zeros shifted into VSLIDEDOWN_VL. In
-    // this scenario, the worst case would be %vl0 = VLMAX, as %down is
-    // guaranteed to have those zeros. Our goal here is to ensure elements from
-    // %down that are actually inserted into %up are not those zeros. The number
-    // of %down that are actually inserted would be `%vl1 - %offset`, and the
-    // number of non-zero elements from %down would be `VLMAX - %offset`.
-    // Therefore, the invariant would be
-    // `%vl1 - %offset <= VLMAX - %offset` ---> `%vl1 <= VLMAX`
-    // Thus, we will never read those zeros that are shifted in by
-    // VSLIDEDOWN_VL. Second, we don't want slideup to read past the result
-    // produced by slidedown. So the condition for this case would be `%vl0 +
-    // %offset >= %vl1`.
-    if (!isVLMax(SlideDownVL)) {
-      KnownBits DownVLKB = DAG.computeKnownBits(SlideDownVL);
-      KnownBits UpVLKB = DAG.computeKnownBits(SlideUpVL);
-      KnownBits OffsetKB = DAG.computeKnownBits(SlideDownOffset);
-      if (!KnownBits::uge(KnownBits::add(DownVLKB, OffsetKB), UpVLKB)
-               .value_or(false))
-        return SDValue();
+    if (SlideDown.getOpcode() == RISCVISD::VSLIDEDOWN_VL) {
+      SDValue SlideDownPassthru = SlideDown->getOperand(0);
+      SDValue SlideDownVal = SlideDown->getOperand(1);
+      SDValue SlideDownOffset = SlideDown->getOperand(2);
+      SDValue SlideDownMask = SlideDown->getOperand(3);
+      SDValue SlideDownVL = SlideDown->getOperand(4);
+      if (SlideDownPassthru.isUndef() && SlideDownVal == N->getOperand(0) &&
+          SlideDownOffset == SlideUpOffset &&
+          SlideDownMask.getOpcode() == RISCVISD::VMSET_VL &&
+          SlideUpMask.getOpcode() == RISCVISD::VMSET_VL) {
+        // Check VLs.
+        // First, we need to worry about the zeros shifted into VSLIDEDOWN_VL.
+        // In this scenario, the worst case would be %vl0 = VLMAX, as %down is
+        // guaranteed to have those zeros. Our goal here is to ensure elements
+        // from %down that are actually inserted into %up are not those zeros.
+        // The number of %down that are actually inserted would be
+        // `%vl1 - %offset`, and the number of non-zero elements from %down
+        // would be `VLMAX - %offset`. Therefore, the invariant would be
+        // `%vl1 - %offset <= VLMAX - %offset` ---> `%vl1 <= VLMAX`
+        // Thus, we will never read those zeros that are shifted in by
+        // VSLIDEDOWN_VL. Second, we don't want slideup to read past the result
+        // produced by slidedown. So the condition for this case would be
+        // `%vl0 + %offset >= %vl1`.
+        bool ValidVL = isVLMax(SlideDownVL);
+        if (!ValidVL) {
+          KnownBits DownVLKB = DAG.computeKnownBits(SlideDownVL);
+          KnownBits UpVLKB = DAG.computeKnownBits(SlideUpVL);
+          KnownBits OffsetKB = DAG.computeKnownBits(SlideDownOffset);
+          ValidVL = KnownBits::uge(KnownBits::add(DownVLKB, OffsetKB), UpVLKB)
+                        .value_or(false);
+        }
+        if (ValidVL)
+          return SlideDownVal;
+      }
     }
 
-    // Check if they are both all-ones masks.
-    if (SlideDownMask.getOpcode() != RISCVISD::VMSET_VL ||
-        SlideUpMask.getOpcode() != RISCVISD::VMSET_VL)
-      return SDValue();
-
-    return SlideDownVal;
+    return combineVSlideUpWithScalarMove(N, DAG);
   }
 
   // Given this pattern
@@ -25616,9 +25747,112 @@ static SDValue performCONCAT_VECTORSCombine(SDNode *N, SelectionDAG &DAG,
   return DAG.getBitcast(VT.getSimpleVT(), StridedLoad);
 }
 
-static SDValue performVECTOR_SHUFFLECombine(SDNode *N, SelectionDAG &DAG,
-                                            const RISCVSubtarget &Subtarget,
-                                            const RISCVTargetLowering &TLI) {
+// Combine vector_shuffle (insert_vector_elt Src, InVal, K), V2, Mask (or
+// commuted) into a slide1up/slide1down-shaped vector_shuffle when the shuffle
+// places the inserted element at lane 0 or NumElts - 1 and all other non-undef
+// lanes slide a single source vector by 1.
+static SDValue combineShuffleOfInsertToSlide1(ShuffleVectorSDNode *SVN,
+                                              SelectionDAG &DAG,
+                                              const RISCVSubtarget &Subtarget) {
+  EVT VT = SVN->getValueType(0);
+  if (!VT.isSimple())
+    return SDValue();
+  MVT VecVT = VT.getSimpleVT();
+  const unsigned NumElts = VecVT.getVectorNumElements();
+  if (NumElts <= 1 || !useRVVForFixedLengthVectorVT(VecVT, Subtarget))
+    return SDValue();
+
+  MVT EltVT = VecVT.getVectorElementType();
+  if (EltVT == MVT::i1 ||
+      (EltVT.isInteger() && EltVT.bitsGT(Subtarget.getXLenVT())))
+    return SDValue();
+
+  SDValue V1 = SVN->getOperand(0);
+  SDValue V2 = SVN->getOperand(1);
+  ArrayRef<int> Mask = SVN->getMask();
+
+  for (bool IsSlideUp : {true, false}) {
+    unsigned Elt = IsSlideUp ? 0 : NumElts - 1;
+    int InsertLane = Mask[Elt];
+    if (InsertLane < 0)
+      continue;
+
+    bool InsertFromV2 = (unsigned)InsertLane >= NumElts;
+    SDValue InsertVec = InsertFromV2 ? V2 : V1;
+    SDValue OtherVec = InsertFromV2 ? V1 : V2;
+    if (InsertVec.getOpcode() != ISD::INSERT_VECTOR_ELT ||
+        !InsertVec.hasOneUse())
+      continue;
+
+    unsigned InsertIdxInOp = (unsigned)InsertLane % NumElts;
+    auto *KC = dyn_cast<ConstantSDNode>(InsertVec.getOperand(2));
+    if (!KC || KC->getZExtValue() != InsertIdxInOp)
+      continue;
+
+    SDValue InsertSrc = InsertVec.getOperand(0);
+    SDValue InVal = InsertVec.getOperand(1);
+    if (InVal.isUndef())
+      continue;
+
+    int Offset = IsSlideUp ? -1 : 1;
+    unsigned Start = IsSlideUp ? 1 : 0;
+    unsigned End = IsSlideUp ? NumElts : NumElts - 1;
+    unsigned InsertBase = InsertFromV2 ? NumElts : 0;
+    unsigned OtherBase = InsertFromV2 ? 0 : NumElts;
+
+    auto MatchSlideFrom = [&](bool FromInsertSrc) {
+      SDValue Cand = FromInsertSrc ? InsertSrc : OtherVec;
+      if (Cand.isUndef())
+        return false;
+      bool HasNonUndef = false;
+      for (unsigned I = Start; I != End; ++I) {
+        if (Mask[I] < 0)
+          continue;
+        unsigned Expected = I + Offset;
+        bool Ok = FromInsertSrc
+                      ? (((unsigned)Mask[I] == InsertBase + Expected &&
+                          Expected != InsertIdxInOp) ||
+                         (OtherVec == InsertSrc &&
+                          (unsigned)Mask[I] == OtherBase + Expected))
+                      : ((unsigned)Mask[I] == OtherBase + Expected);
+        if (!Ok)
+          return false;
+        HasNonUndef = true;
+      }
+      return HasNonUndef;
+    };
+
+    SDValue Src;
+    if (MatchSlideFrom(/*FromInsertSrc=*/true))
+      Src = InsertSrc;
+    else if (MatchSlideFrom(/*FromInsertSrc=*/false))
+      Src = OtherVec;
+
+    if (!Src)
+      continue;
+
+    SDLoc DL(SVN);
+    SmallVector<int, 16> NewMask(NumElts, -1);
+    NewMask[Elt] = NumElts;
+    for (unsigned I = Start; I != End; ++I)
+      if (Mask[I] >= 0)
+        NewMask[I] = I + Offset;
+
+    SmallVector<SDValue, 16> BuildOps(NumElts,
+                                      DAG.getUNDEF(InVal.getValueType()));
+    BuildOps[0] = InVal;
+    SDValue ScalarVec = DAG.getBuildVector(VecVT, DL, BuildOps);
+    return DAG.getVectorShuffle(VecVT, DL, Src, ScalarVec, NewMask);
+  }
+
+  return SDValue();
+}
+
+static SDValue
+performVECTOR_SHUFFLECombine(SDNode *N, TargetLowering::DAGCombinerInfo &DCI,
+                             const RISCVSubtarget &Subtarget,
+                             const RISCVTargetLowering &TLI) {
+  SelectionDAG &DAG = DCI.DAG;
   SDLoc DL(N);
   EVT VT = N->getValueType(0);
   const unsigned ElementSize = VT.getScalarSizeInBits();
@@ -25657,6 +25891,10 @@ static SDValue performVECTOR_SHUFFLECombine(SDNode *N, SelectionDAG &DAG,
 
   if (SDValue V = compressShuffleOfShuffles(SVN, Subtarget, DAG))
     return V;
+
+  if (DCI.isBeforeLegalizeOps())
+    if (SDValue V = combineShuffleOfInsertToSlide1(SVN, DAG, Subtarget))
+      return V;
 
   // Custom legalize <N x i128> or <N x i256> to <M x ELEN>.  This runs
   // during the combine phase before type legalization, and relies on
@@ -27488,7 +27726,7 @@ SDValue RISCVTargetLowering::PerformDAGCombine(SDNode *N,
       return V;
     break;
   case ISD::VECTOR_SHUFFLE:
-    if (SDValue V = performVECTOR_SHUFFLECombine(N, DAG, Subtarget, *this))
+    if (SDValue V = performVECTOR_SHUFFLECombine(N, DCI, Subtarget, *this))
       return V;
     break;
   case ISD::INSERT_VECTOR_ELT:

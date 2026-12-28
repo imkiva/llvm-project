@@ -1348,51 +1348,47 @@ define <32 x double> @buildvec_v32f64_exact_vlen(double %e0, double %e1, double 
 ; RV64-NEXT:    vfmv.v.f v10, fa4
 ; RV64-NEXT:    vfmv.v.f v11, fa6
 ; RV64-NEXT:    vfslide1down.vf v10, v10, fa5
-; RV64-NEXT:    fmv.d.x fa5, a1
-; RV64-NEXT:    vmv.v.x v12, a0
-; RV64-NEXT:    vfslide1down.vf v11, v11, fa7
-; RV64-NEXT:    fmv.d.x fa4, a3
-; RV64-NEXT:    vmv.v.x v13, a2
-; RV64-NEXT:    vfslide1down.vf v12, v12, fa5
-; RV64-NEXT:    fmv.d.x fa5, a5
-; RV64-NEXT:    vmv.v.x v14, a4
-; RV64-NEXT:    vfslide1down.vf v13, v13, fa4
-; RV64-NEXT:    fmv.d.x fa4, a7
-; RV64-NEXT:    vmv.v.x v15, a6
-; RV64-NEXT:    vfslide1down.vf v14, v14, fa5
 ; RV64-NEXT:    fld fa5, 16(sp)
-; RV64-NEXT:    vfslide1down.vf v15, v15, fa4
+; RV64-NEXT:    vfslide1down.vf v11, v11, fa7
 ; RV64-NEXT:    fld fa4, 0(sp)
 ; RV64-NEXT:    fld fa3, 24(sp)
-; RV64-NEXT:    vfmv.v.f v16, fa5
-; RV64-NEXT:    vfmv.v.f v18, fa4
+; RV64-NEXT:    vfmv.v.f v12, fa5
+; RV64-NEXT:    vfmv.v.f v13, fa4
 ; RV64-NEXT:    fld fa5, 8(sp)
-; RV64-NEXT:    vfslide1down.vf v17, v16, fa3
+; RV64-NEXT:    vfslide1down.vf v17, v12, fa3
 ; RV64-NEXT:    fld fa4, 32(sp)
-; RV64-NEXT:    vfslide1down.vf v16, v18, fa5
+; RV64-NEXT:    vfslide1down.vf v16, v13, fa5
 ; RV64-NEXT:    fld fa5, 48(sp)
 ; RV64-NEXT:    fld fa3, 40(sp)
-; RV64-NEXT:    vfmv.v.f v18, fa4
-; RV64-NEXT:    vfmv.v.f v19, fa5
+; RV64-NEXT:    vfmv.v.f v12, fa4
+; RV64-NEXT:    vfmv.v.f v13, fa5
 ; RV64-NEXT:    fld fa5, 56(sp)
-; RV64-NEXT:    vfslide1down.vf v18, v18, fa3
+; RV64-NEXT:    vfslide1down.vf v18, v12, fa3
 ; RV64-NEXT:    fld fa4, 64(sp)
-; RV64-NEXT:    vfslide1down.vf v19, v19, fa5
+; RV64-NEXT:    vfslide1down.vf v19, v13, fa5
 ; RV64-NEXT:    fld fa5, 80(sp)
 ; RV64-NEXT:    fld fa3, 72(sp)
-; RV64-NEXT:    vfmv.v.f v20, fa4
-; RV64-NEXT:    vfmv.v.f v21, fa5
+; RV64-NEXT:    vmv.v.x v12, a0
+; RV64-NEXT:    vfmv.v.f v13, fa4
+; RV64-NEXT:    vmv.v.x v14, a2
+; RV64-NEXT:    vfmv.v.f v15, fa5
 ; RV64-NEXT:    fld fa5, 88(sp)
-; RV64-NEXT:    vfslide1down.vf v20, v20, fa3
+; RV64-NEXT:    vslide1down.vx v12, v12, a1
+; RV64-NEXT:    vfslide1down.vf v20, v13, fa3
 ; RV64-NEXT:    fld fa4, 96(sp)
-; RV64-NEXT:    vfslide1down.vf v21, v21, fa5
+; RV64-NEXT:    vslide1down.vx v13, v14, a3
+; RV64-NEXT:    vfslide1down.vf v21, v15, fa5
 ; RV64-NEXT:    fld fa5, 112(sp)
 ; RV64-NEXT:    fld fa3, 104(sp)
-; RV64-NEXT:    vfmv.v.f v22, fa4
-; RV64-NEXT:    vfmv.v.f v23, fa5
+; RV64-NEXT:    vmv.v.x v14, a4
+; RV64-NEXT:    vfmv.v.f v15, fa4
+; RV64-NEXT:    vmv.v.x v23, a6
+; RV64-NEXT:    vfmv.v.f v24, fa5
 ; RV64-NEXT:    fld fa5, 120(sp)
-; RV64-NEXT:    vfslide1down.vf v22, v22, fa3
-; RV64-NEXT:    vfslide1down.vf v23, v23, fa5
+; RV64-NEXT:    vslide1down.vx v14, v14, a5
+; RV64-NEXT:    vfslide1down.vf v22, v15, fa3
+; RV64-NEXT:    vslide1down.vx v15, v23, a7
+; RV64-NEXT:    vfslide1down.vf v23, v24, fa5
 ; RV64-NEXT:    ret
   %v0 = insertelement <32 x double> poison, double %e0, i64 0
   %v1 = insertelement <32 x double> %v0, double %e1, i64 1

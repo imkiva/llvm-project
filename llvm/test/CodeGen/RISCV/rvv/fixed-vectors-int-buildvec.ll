@@ -1057,11 +1057,9 @@ define <512 x i8> @buildvec_not_vid_v512i8_indices_overflow_2() vscale_range(16,
 define <8 x i32> @prefix_overwrite(<8 x i32> %vin, i32 %a, i32 %b, i32 %c, i32 %d) {
 ; CHECK-LABEL: prefix_overwrite:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetivli zero, 8, e32, m1, tu, ma
-; CHECK-NEXT:    vmv.s.x v10, a1
-; CHECK-NEXT:    vmv.s.x v8, a0
 ; CHECK-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; CHECK-NEXT:    vslideup.vi v8, v10, 1
+; CHECK-NEXT:    vmv.s.x v10, a1
+; CHECK-NEXT:    vslide1up.vx v8, v10, a0
 ; CHECK-NEXT:    vmv.s.x v10, a2
 ; CHECK-NEXT:    vsetivli zero, 3, e32, m1, tu, ma
 ; CHECK-NEXT:    vslideup.vi v8, v10, 2
@@ -3556,17 +3554,15 @@ define <16 x i16> @PR159294(<2 x i32> %a, <2 x i32> %b, <2 x i32> %c) {
 ; RV32VB-NEXT:    vmv1r.v v12, v8
 ; RV32VB-NEXT:    vmv.v.i v8, 0
 ; RV32VB-NEXT:    vmv.x.s a0, v12
-; RV32VB-NEXT:    vmv.x.s a1, v10
-; RV32VB-NEXT:    vmv.x.s a2, v11
-; RV32VB-NEXT:    slli a0, a0, 16
+; RV32VB-NEXT:    vmv.x.s a1, v11
+; RV32VB-NEXT:    vmv.x.s a2, v10
 ; RV32VB-NEXT:    zext.h a1, a1
+; RV32VB-NEXT:    vmv.s.x v10, a1
+; RV32VB-NEXT:    slli a0, a0, 16
+; RV32VB-NEXT:    zext.h a1, a2
 ; RV32VB-NEXT:    or a0, a1, a0
-; RV32VB-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; RV32VB-NEXT:    vmv.s.x v8, a0
-; RV32VB-NEXT:    zext.h a0, a2
-; RV32VB-NEXT:    vmv.s.x v10, a0
 ; RV32VB-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; RV32VB-NEXT:    vslideup.vi v8, v10, 1
+; RV32VB-NEXT:    vslide1up.vx v8, v10, a0
 ; RV32VB-NEXT:    ret
 ;
 ; RV32VB-PACK-LABEL: PR159294:
@@ -3577,15 +3573,13 @@ define <16 x i16> @PR159294(<2 x i32> %a, <2 x i32> %b, <2 x i32> %c) {
 ; RV32VB-PACK-NEXT:    pack a0, a0, a0
 ; RV32VB-PACK-NEXT:    vmv.v.x v8, a0
 ; RV32VB-PACK-NEXT:    vmv.x.s a0, v12
-; RV32VB-PACK-NEXT:    vmv.x.s a1, v10
-; RV32VB-PACK-NEXT:    vmv.x.s a2, v11
-; RV32VB-PACK-NEXT:    pack a0, a1, a0
-; RV32VB-PACK-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; RV32VB-PACK-NEXT:    vmv.s.x v8, a0
+; RV32VB-PACK-NEXT:    vmv.x.s a1, v11
+; RV32VB-PACK-NEXT:    vmv.x.s a2, v10
+; RV32VB-PACK-NEXT:    pack a1, a1, a0
+; RV32VB-PACK-NEXT:    vmv.s.x v10, a1
 ; RV32VB-PACK-NEXT:    pack a0, a2, a0
-; RV32VB-PACK-NEXT:    vmv.s.x v10, a0
 ; RV32VB-PACK-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; RV32VB-PACK-NEXT:    vslideup.vi v8, v10, 1
+; RV32VB-PACK-NEXT:    vslide1up.vx v8, v10, a0
 ; RV32VB-PACK-NEXT:    ret
 ;
 ; RV64V-ONLY-LABEL: PR159294:
@@ -3608,17 +3602,15 @@ define <16 x i16> @PR159294(<2 x i32> %a, <2 x i32> %b, <2 x i32> %c) {
 ; RVA22U64-NEXT:    vmv1r.v v12, v8
 ; RVA22U64-NEXT:    vmv.v.i v8, 0
 ; RVA22U64-NEXT:    vmv.x.s a0, v12
-; RVA22U64-NEXT:    vmv.x.s a1, v10
-; RVA22U64-NEXT:    vmv.x.s a2, v11
-; RVA22U64-NEXT:    slli a0, a0, 16
+; RVA22U64-NEXT:    vmv.x.s a1, v11
+; RVA22U64-NEXT:    vmv.x.s a2, v10
 ; RVA22U64-NEXT:    zext.h a1, a1
+; RVA22U64-NEXT:    vmv.s.x v10, a1
+; RVA22U64-NEXT:    slli a0, a0, 16
+; RVA22U64-NEXT:    zext.h a1, a2
 ; RVA22U64-NEXT:    or a0, a0, a1
-; RVA22U64-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; RVA22U64-NEXT:    vmv.s.x v8, a0
-; RVA22U64-NEXT:    zext.h a0, a2
-; RVA22U64-NEXT:    vmv.s.x v10, a0
 ; RVA22U64-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; RVA22U64-NEXT:    vslideup.vi v8, v10, 1
+; RVA22U64-NEXT:    vslide1up.vx v8, v10, a0
 ; RVA22U64-NEXT:    ret
 ;
 ; RVA22U64-PACK-LABEL: PR159294:
@@ -3629,15 +3621,13 @@ define <16 x i16> @PR159294(<2 x i32> %a, <2 x i32> %b, <2 x i32> %c) {
 ; RVA22U64-PACK-NEXT:    packw a0, a0, a0
 ; RVA22U64-PACK-NEXT:    vmv.v.x v8, a0
 ; RVA22U64-PACK-NEXT:    vmv.x.s a0, v12
-; RVA22U64-PACK-NEXT:    vmv.x.s a1, v10
-; RVA22U64-PACK-NEXT:    vmv.x.s a2, v11
-; RVA22U64-PACK-NEXT:    packw a0, a1, a0
-; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e32, m2, tu, ma
-; RVA22U64-PACK-NEXT:    vmv.s.x v8, a0
+; RVA22U64-PACK-NEXT:    vmv.x.s a1, v11
+; RVA22U64-PACK-NEXT:    vmv.x.s a2, v10
+; RVA22U64-PACK-NEXT:    packw a1, a1, a0
+; RVA22U64-PACK-NEXT:    vmv.s.x v10, a1
 ; RVA22U64-PACK-NEXT:    packw a0, a2, a0
-; RVA22U64-PACK-NEXT:    vmv.s.x v10, a0
 ; RVA22U64-PACK-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
-; RVA22U64-PACK-NEXT:    vslideup.vi v8, v10, 1
+; RVA22U64-PACK-NEXT:    vslide1up.vx v8, v10, a0
 ; RVA22U64-PACK-NEXT:    ret
 ;
 ; RV64ZVE32-LABEL: PR159294:
@@ -3717,18 +3707,17 @@ define <16 x i32> @PR159294_zext(<2 x i16> %a, <2 x i16> %b, <2 x i16> %c) {
 ; RVA22U64-NEXT:    vmv.v.i v8, 0
 ; RVA22U64-NEXT:    vsetvli zero, zero, e16, m1, ta, ma
 ; RVA22U64-NEXT:    vmv.x.s a0, v14
-; RVA22U64-NEXT:    vmv.x.s a1, v12
-; RVA22U64-NEXT:    vmv.x.s a2, v13
+; RVA22U64-NEXT:    vmv.x.s a1, v13
+; RVA22U64-NEXT:    vmv.x.s a2, v12
+; RVA22U64-NEXT:    zext.h a1, a1
+; RVA22U64-NEXT:    vsetvli zero, zero, e64, m4, ta, ma
+; RVA22U64-NEXT:    vmv.s.x v12, a1
 ; RVA22U64-NEXT:    slli a0, a0, 48
 ; RVA22U64-NEXT:    srli a0, a0, 16
-; RVA22U64-NEXT:    zext.h a1, a1
+; RVA22U64-NEXT:    zext.h a1, a2
 ; RVA22U64-NEXT:    or a0, a0, a1
-; RVA22U64-NEXT:    vsetvli zero, zero, e64, m4, tu, ma
-; RVA22U64-NEXT:    vmv.s.x v8, a0
-; RVA22U64-NEXT:    zext.h a0, a2
-; RVA22U64-NEXT:    vmv.s.x v12, a0
 ; RVA22U64-NEXT:    vsetivli zero, 2, e64, m1, tu, ma
-; RVA22U64-NEXT:    vslideup.vi v8, v12, 1
+; RVA22U64-NEXT:    vslide1up.vx v8, v12, a0
 ; RVA22U64-NEXT:    ret
 ;
 ; RVA22U64-PACK-LABEL: PR159294_zext:
@@ -3741,18 +3730,17 @@ define <16 x i32> @PR159294_zext(<2 x i16> %a, <2 x i16> %b, <2 x i16> %c) {
 ; RVA22U64-PACK-NEXT:    vmv.v.x v8, a0
 ; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e16, m1, ta, ma
 ; RVA22U64-PACK-NEXT:    vmv.x.s a0, v14
-; RVA22U64-PACK-NEXT:    vmv.x.s a1, v12
-; RVA22U64-PACK-NEXT:    vmv.x.s a2, v13
-; RVA22U64-PACK-NEXT:    zext.h a0, a0
+; RVA22U64-PACK-NEXT:    vmv.x.s a1, v13
+; RVA22U64-PACK-NEXT:    vmv.x.s a2, v12
 ; RVA22U64-PACK-NEXT:    zext.h a1, a1
+; RVA22U64-PACK-NEXT:    pack a1, a1, a0
+; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e64, m4, ta, ma
+; RVA22U64-PACK-NEXT:    vmv.s.x v12, a1
+; RVA22U64-PACK-NEXT:    zext.h a0, a0
+; RVA22U64-PACK-NEXT:    zext.h a1, a2
 ; RVA22U64-PACK-NEXT:    pack a0, a1, a0
-; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e64, m4, tu, ma
-; RVA22U64-PACK-NEXT:    vmv.s.x v8, a0
-; RVA22U64-PACK-NEXT:    zext.h a0, a2
-; RVA22U64-PACK-NEXT:    pack a0, a0, a0
-; RVA22U64-PACK-NEXT:    vmv.s.x v12, a0
 ; RVA22U64-PACK-NEXT:    vsetivli zero, 2, e64, m1, tu, ma
-; RVA22U64-PACK-NEXT:    vslideup.vi v8, v12, 1
+; RVA22U64-PACK-NEXT:    vslide1up.vx v8, v12, a0
 ; RVA22U64-PACK-NEXT:    ret
 ;
 ; RV64ZVE32-LABEL: PR159294_zext:
@@ -3833,16 +3821,15 @@ define <16 x i32> @PR159294_sext(<2 x i16> %a, <2 x i16> %b, <2 x i16> %c) {
 ; RVA22U64-NEXT:    vmv.v.i v8, 0
 ; RVA22U64-NEXT:    vsetvli zero, zero, e16, m1, ta, ma
 ; RVA22U64-NEXT:    vmv.x.s a0, v14
-; RVA22U64-NEXT:    vmv.x.s a1, v12
-; RVA22U64-NEXT:    vmv.x.s a2, v13
+; RVA22U64-NEXT:    vmv.x.s a1, v13
+; RVA22U64-NEXT:    vmv.x.s a2, v12
+; RVA22U64-NEXT:    zext.w a1, a1
+; RVA22U64-NEXT:    vsetvli zero, zero, e64, m4, ta, ma
+; RVA22U64-NEXT:    vmv.s.x v12, a1
 ; RVA22U64-NEXT:    slli a0, a0, 32
-; RVA22U64-NEXT:    add.uw a0, a1, a0
-; RVA22U64-NEXT:    vsetvli zero, zero, e64, m4, tu, ma
-; RVA22U64-NEXT:    vmv.s.x v8, a0
-; RVA22U64-NEXT:    zext.w a0, a2
-; RVA22U64-NEXT:    vmv.s.x v12, a0
+; RVA22U64-NEXT:    add.uw a0, a2, a0
 ; RVA22U64-NEXT:    vsetivli zero, 2, e64, m1, tu, ma
-; RVA22U64-NEXT:    vslideup.vi v8, v12, 1
+; RVA22U64-NEXT:    vslide1up.vx v8, v12, a0
 ; RVA22U64-NEXT:    ret
 ;
 ; RVA22U64-PACK-LABEL: PR159294_sext:
@@ -3855,15 +3842,14 @@ define <16 x i32> @PR159294_sext(<2 x i16> %a, <2 x i16> %b, <2 x i16> %c) {
 ; RVA22U64-PACK-NEXT:    vmv.v.x v8, a0
 ; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e16, m1, ta, ma
 ; RVA22U64-PACK-NEXT:    vmv.x.s a0, v14
-; RVA22U64-PACK-NEXT:    vmv.x.s a1, v12
-; RVA22U64-PACK-NEXT:    vmv.x.s a2, v13
-; RVA22U64-PACK-NEXT:    pack a0, a1, a0
-; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e64, m4, tu, ma
-; RVA22U64-PACK-NEXT:    vmv.s.x v8, a0
+; RVA22U64-PACK-NEXT:    vmv.x.s a1, v13
+; RVA22U64-PACK-NEXT:    vmv.x.s a2, v12
+; RVA22U64-PACK-NEXT:    pack a1, a1, a0
+; RVA22U64-PACK-NEXT:    vsetvli zero, zero, e64, m4, ta, ma
+; RVA22U64-PACK-NEXT:    vmv.s.x v12, a1
 ; RVA22U64-PACK-NEXT:    pack a0, a2, a0
-; RVA22U64-PACK-NEXT:    vmv.s.x v12, a0
 ; RVA22U64-PACK-NEXT:    vsetivli zero, 2, e64, m1, tu, ma
-; RVA22U64-PACK-NEXT:    vslideup.vi v8, v12, 1
+; RVA22U64-PACK-NEXT:    vslide1up.vx v8, v12, a0
 ; RVA22U64-PACK-NEXT:    ret
 ;
 ; RV64ZVE32-LABEL: PR159294_sext:

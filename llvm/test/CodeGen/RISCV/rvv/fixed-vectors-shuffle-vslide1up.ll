@@ -278,10 +278,7 @@ define <2 x double> @vslide1up_2xf64_as_rotate(<2 x double> %v, double %b) {
 ; CHECK-LABEL: vslide1up_2xf64_as_rotate:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetivli zero, 2, e64, m1, ta, ma
-; CHECK-NEXT:    vfmv.s.f v9, fa0
-; CHECK-NEXT:    vslideup.vi v8, v9, 1
-; CHECK-NEXT:    vslidedown.vi v9, v8, 1
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vfslide1up.vf v9, v8, fa0
 ; CHECK-NEXT:    vmv.v.v v8, v9
 ; CHECK-NEXT:    ret
   %v1 = insertelement <2 x double> %v, double %b, i64 1
@@ -293,10 +290,7 @@ define <4 x i8> @vslide1up_4xi8_as_rotate(<4 x i8> %v, i8 %b) {
 ; CHECK-LABEL: vslide1up_4xi8_as_rotate:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetivli zero, 4, e8, mf4, ta, ma
-; CHECK-NEXT:    vmv.s.x v9, a0
-; CHECK-NEXT:    vslideup.vi v8, v9, 3
-; CHECK-NEXT:    vslidedown.vi v9, v8, 3
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vslide1up.vx v9, v8, a0
 ; CHECK-NEXT:    vmv1r.v v8, v9
 ; CHECK-NEXT:    ret
   %v1 = insertelement <4 x i8> %v, i8 %b, i64 3
@@ -400,10 +394,7 @@ define <4 x float> @vslide1up_4xf32_as_rotate(<4 x float> %v, float %b) {
 ; CHECK-LABEL: vslide1up_4xf32_as_rotate:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
-; CHECK-NEXT:    vfmv.s.f v9, fa0
-; CHECK-NEXT:    vslideup.vi v8, v9, 3
-; CHECK-NEXT:    vslidedown.vi v9, v8, 3
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vfslide1up.vf v9, v8, fa0
 ; CHECK-NEXT:    vmv.v.v v8, v9
 ; CHECK-NEXT:    ret
   %v1 = insertelement <4 x float> %v, float %b, i64 3
@@ -415,10 +406,7 @@ define <8 x float> @vslide1up_8xf32_as_rotate(<8 x float> %v, float %b) {
 ; CHECK-LABEL: vslide1up_8xf32_as_rotate:
 ; CHECK:       # %bb.0:
 ; CHECK-NEXT:    vsetivli zero, 8, e32, m2, ta, ma
-; CHECK-NEXT:    vfmv.s.f v10, fa0
-; CHECK-NEXT:    vslideup.vi v8, v10, 7
-; CHECK-NEXT:    vslidedown.vi v10, v8, 7
-; CHECK-NEXT:    vslideup.vi v10, v8, 1
+; CHECK-NEXT:    vfslide1up.vf v10, v8, fa0
 ; CHECK-NEXT:    vmv.v.v v8, v10
 ; CHECK-NEXT:    ret
   %v1 = insertelement <8 x float> %v, float %b, i64 7
@@ -430,10 +418,7 @@ define <4 x half> @vslide1up_4xf16_as_rotate(<4 x half> %v, half %b) {
 ; ZVFH-LABEL: vslide1up_4xf16_as_rotate:
 ; ZVFH:       # %bb.0:
 ; ZVFH-NEXT:    vsetivli zero, 4, e16, mf2, ta, ma
-; ZVFH-NEXT:    vfmv.s.f v9, fa0
-; ZVFH-NEXT:    vslideup.vi v8, v9, 3
-; ZVFH-NEXT:    vslidedown.vi v9, v8, 3
-; ZVFH-NEXT:    vslideup.vi v9, v8, 1
+; ZVFH-NEXT:    vfslide1up.vf v9, v8, fa0
 ; ZVFH-NEXT:    vmv1r.v v8, v9
 ; ZVFH-NEXT:    ret
 ;
@@ -441,10 +426,7 @@ define <4 x half> @vslide1up_4xf16_as_rotate(<4 x half> %v, half %b) {
 ; ZVFHMIN:       # %bb.0:
 ; ZVFHMIN-NEXT:    fmv.x.h a0, fa0
 ; ZVFHMIN-NEXT:    vsetivli zero, 4, e16, mf2, ta, ma
-; ZVFHMIN-NEXT:    vmv.s.x v9, a0
-; ZVFHMIN-NEXT:    vslideup.vi v8, v9, 3
-; ZVFHMIN-NEXT:    vslidedown.vi v9, v8, 3
-; ZVFHMIN-NEXT:    vslideup.vi v9, v8, 1
+; ZVFHMIN-NEXT:    vslide1up.vx v9, v8, a0
 ; ZVFHMIN-NEXT:    vmv1r.v v8, v9
 ; ZVFHMIN-NEXT:    ret
   %v1 = insertelement <4 x half> %v, half %b, i64 3
@@ -455,12 +437,8 @@ define <4 x half> @vslide1up_4xf16_as_rotate(<4 x half> %v, half %b) {
 define <4 x i32> @vslide1up_4xi32_as_rotate_mid_idx(<4 x i32> %v, i32 %b) {
 ; CHECK-LABEL: vslide1up_4xi32_as_rotate_mid_idx:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetivli zero, 3, e32, m1, tu, ma
-; CHECK-NEXT:    vmv.s.x v9, a0
-; CHECK-NEXT:    vslideup.vi v8, v9, 2
 ; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
-; CHECK-NEXT:    vslidedown.vi v9, v8, 2
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vslide1up.vx v9, v8, a0
 ; CHECK-NEXT:    vmv.v.v v8, v9
 ; CHECK-NEXT:    ret
   %v1 = insertelement <4 x i32> %v, i32 %b, i64 2
@@ -484,10 +462,7 @@ define <2 x i64> @vslide1up_2xi64_as_rotate(<2 x i64> %v, i64 %b) {
 ; RV64-LABEL: vslide1up_2xi64_as_rotate:
 ; RV64:       # %bb.0:
 ; RV64-NEXT:    vsetivli zero, 2, e64, m1, ta, ma
-; RV64-NEXT:    vmv.s.x v9, a0
-; RV64-NEXT:    vslideup.vi v8, v9, 1
-; RV64-NEXT:    vslidedown.vi v9, v8, 1
-; RV64-NEXT:    vslideup.vi v9, v8, 1
+; RV64-NEXT:    vslide1up.vx v9, v8, a0
 ; RV64-NEXT:    vmv.v.v v8, v9
 ; RV64-NEXT:    ret
   %v1 = insertelement <2 x i64> %v, i64 %b, i64 1
@@ -509,11 +484,8 @@ define <4 x i32> @vslide1up_4xi32_as_rotate_other_vec(<4 x i32> %other, <4 x i32
 define <4 x i32> @vslide1up_4xi32_as_rotate_same_vec(<4 x i32> %v, i32 %b) {
 ; CHECK-LABEL: vslide1up_4xi32_as_rotate_same_vec:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    vsetivli zero, 1, e32, m4, tu, ma
-; CHECK-NEXT:    vmv1r.v v9, v8
-; CHECK-NEXT:    vmv.s.x v9, a0
 ; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
-; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vslide1up.vx v9, v8, a0
 ; CHECK-NEXT:    vmv.v.v v8, v9
 ; CHECK-NEXT:    ret
   %v1 = insertelement <4 x i32> %v, i32 %b, i64 0

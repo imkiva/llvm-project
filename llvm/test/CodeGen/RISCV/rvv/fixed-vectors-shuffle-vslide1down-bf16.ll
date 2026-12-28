@@ -44,23 +44,15 @@ define <4 x bfloat> @vslide1down_4xbf16(<4 x bfloat> %v, bfloat %b) {
 define <4 x bfloat> @vslide1down_4xbf16_as_rotate(<4 x bfloat> %v, bfloat %b) {
 ; ZVFBFA-LABEL: vslide1down_4xbf16_as_rotate:
 ; ZVFBFA:       # %bb.0:
-; ZVFBFA-NEXT:    vsetivli zero, 4, e16alt, m1, tu, ma
-; ZVFBFA-NEXT:    vfmv.s.f v8, fa0
 ; ZVFBFA-NEXT:    vsetivli zero, 4, e16alt, mf2, ta, ma
-; ZVFBFA-NEXT:    vslidedown.vi v9, v8, 1
-; ZVFBFA-NEXT:    vslideup.vi v9, v8, 3
-; ZVFBFA-NEXT:    vmv1r.v v8, v9
+; ZVFBFA-NEXT:    vfslide1down.vf v8, v8, fa0
 ; ZVFBFA-NEXT:    ret
 ;
 ; ZVFBFMIN-LABEL: vslide1down_4xbf16_as_rotate:
 ; ZVFBFMIN:       # %bb.0:
 ; ZVFBFMIN-NEXT:    fmv.x.h a0, fa0
-; ZVFBFMIN-NEXT:    vsetivli zero, 4, e16, m1, tu, ma
-; ZVFBFMIN-NEXT:    vmv.s.x v8, a0
 ; ZVFBFMIN-NEXT:    vsetivli zero, 4, e16, mf2, ta, ma
-; ZVFBFMIN-NEXT:    vslidedown.vi v9, v8, 1
-; ZVFBFMIN-NEXT:    vslideup.vi v9, v8, 3
-; ZVFBFMIN-NEXT:    vmv1r.v v8, v9
+; ZVFBFMIN-NEXT:    vslide1down.vx v8, v8, a0
 ; ZVFBFMIN-NEXT:    ret
   %v1 = insertelement <4 x bfloat> %v, bfloat %b, i64 0
   %v2 = shufflevector <4 x bfloat> %v1, <4 x bfloat> poison, <4 x i32> <i32 1, i32 2, i32 3, i32 0>
