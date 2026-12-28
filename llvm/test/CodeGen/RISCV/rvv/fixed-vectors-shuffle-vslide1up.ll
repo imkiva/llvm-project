@@ -395,3 +395,182 @@ define <2 x i8> @vslide1up_4xi8_neg_length_changing(<4 x i8> %v, i8 %b) {
   %v2 = shufflevector <4 x i8> %v1, <4 x i8> %v, <2 x i32> <i32 0, i32 4>
   ret <2 x i8> %v2
 }
+
+define <4 x float> @vslide1up_4xf32_as_rotate(<4 x float> %v, float %b) {
+; CHECK-LABEL: vslide1up_4xf32_as_rotate:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vfmv.s.f v9, fa0
+; CHECK-NEXT:    vslideup.vi v8, v9, 3
+; CHECK-NEXT:    vslidedown.vi v9, v8, 3
+; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vmv.v.v v8, v9
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x float> %v, float %b, i64 3
+  %v2 = shufflevector <4 x float> %v1, <4 x float> poison, <4 x i32> <i32 3, i32 0, i32 1, i32 2>
+  ret <4 x float> %v2
+}
+
+define <8 x float> @vslide1up_8xf32_as_rotate(<8 x float> %v, float %b) {
+; CHECK-LABEL: vslide1up_8xf32_as_rotate:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 8, e32, m2, ta, ma
+; CHECK-NEXT:    vfmv.s.f v10, fa0
+; CHECK-NEXT:    vslideup.vi v8, v10, 7
+; CHECK-NEXT:    vslidedown.vi v10, v8, 7
+; CHECK-NEXT:    vslideup.vi v10, v8, 1
+; CHECK-NEXT:    vmv.v.v v8, v10
+; CHECK-NEXT:    ret
+  %v1 = insertelement <8 x float> %v, float %b, i64 7
+  %v2 = shufflevector <8 x float> %v1, <8 x float> poison, <8 x i32> <i32 7, i32 0, i32 1, i32 2, i32 3, i32 4, i32 5, i32 6>
+  ret <8 x float> %v2
+}
+
+define <4 x half> @vslide1up_4xf16_as_rotate(<4 x half> %v, half %b) {
+; ZVFH-LABEL: vslide1up_4xf16_as_rotate:
+; ZVFH:       # %bb.0:
+; ZVFH-NEXT:    vsetivli zero, 4, e16, mf2, ta, ma
+; ZVFH-NEXT:    vfmv.s.f v9, fa0
+; ZVFH-NEXT:    vslideup.vi v8, v9, 3
+; ZVFH-NEXT:    vslidedown.vi v9, v8, 3
+; ZVFH-NEXT:    vslideup.vi v9, v8, 1
+; ZVFH-NEXT:    vmv1r.v v8, v9
+; ZVFH-NEXT:    ret
+;
+; ZVFHMIN-LABEL: vslide1up_4xf16_as_rotate:
+; ZVFHMIN:       # %bb.0:
+; ZVFHMIN-NEXT:    fmv.x.h a0, fa0
+; ZVFHMIN-NEXT:    vsetivli zero, 4, e16, mf2, ta, ma
+; ZVFHMIN-NEXT:    vmv.s.x v9, a0
+; ZVFHMIN-NEXT:    vslideup.vi v8, v9, 3
+; ZVFHMIN-NEXT:    vslidedown.vi v9, v8, 3
+; ZVFHMIN-NEXT:    vslideup.vi v9, v8, 1
+; ZVFHMIN-NEXT:    vmv1r.v v8, v9
+; ZVFHMIN-NEXT:    ret
+  %v1 = insertelement <4 x half> %v, half %b, i64 3
+  %v2 = shufflevector <4 x half> %v1, <4 x half> poison, <4 x i32> <i32 3, i32 0, i32 1, i32 2>
+  ret <4 x half> %v2
+}
+
+define <4 x i32> @vslide1up_4xi32_as_rotate_mid_idx(<4 x i32> %v, i32 %b) {
+; CHECK-LABEL: vslide1up_4xi32_as_rotate_mid_idx:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 3, e32, m1, tu, ma
+; CHECK-NEXT:    vmv.s.x v9, a0
+; CHECK-NEXT:    vslideup.vi v8, v9, 2
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vslidedown.vi v9, v8, 2
+; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vmv.v.v v8, v9
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i32> %v, i32 %b, i64 2
+  %v2 = shufflevector <4 x i32> %v1, <4 x i32> poison, <4 x i32> <i32 2, i32 0, i32 1, i32 poison>
+  ret <4 x i32> %v2
+}
+
+define <2 x i64> @vslide1up_2xi64_as_rotate(<2 x i64> %v, i64 %b) {
+; RV32-LABEL: vslide1up_2xi64_as_rotate:
+; RV32:       # %bb.0:
+; RV32-NEXT:    vsetivli zero, 2, e32, m1, ta, ma
+; RV32-NEXT:    vslide1down.vx v9, v8, a0
+; RV32-NEXT:    vslide1down.vx v9, v9, a1
+; RV32-NEXT:    vsetivli zero, 2, e64, m1, ta, ma
+; RV32-NEXT:    vslideup.vi v8, v9, 1
+; RV32-NEXT:    vslidedown.vi v9, v8, 1
+; RV32-NEXT:    vslideup.vi v9, v8, 1
+; RV32-NEXT:    vmv.v.v v8, v9
+; RV32-NEXT:    ret
+;
+; RV64-LABEL: vslide1up_2xi64_as_rotate:
+; RV64:       # %bb.0:
+; RV64-NEXT:    vsetivli zero, 2, e64, m1, ta, ma
+; RV64-NEXT:    vmv.s.x v9, a0
+; RV64-NEXT:    vslideup.vi v8, v9, 1
+; RV64-NEXT:    vslidedown.vi v9, v8, 1
+; RV64-NEXT:    vslideup.vi v9, v8, 1
+; RV64-NEXT:    vmv.v.v v8, v9
+; RV64-NEXT:    ret
+  %v1 = insertelement <2 x i64> %v, i64 %b, i64 1
+  %v2 = shufflevector <2 x i64> %v1, <2 x i64> poison, <2 x i32> <i32 1, i32 0>
+  ret <2 x i64> %v2
+}
+
+define <4 x i32> @vslide1up_4xi32_as_rotate_other_vec(<4 x i32> %other, <4 x i32> %v, i32 %b) {
+; CHECK-LABEL: vslide1up_4xi32_as_rotate_other_vec:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vslide1up.vx v8, v9, a0
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i32> %other, i32 %b, i64 2
+  %v2 = shufflevector <4 x i32> %v1, <4 x i32> %v, <4 x i32> <i32 2, i32 4, i32 5, i32 6>
+  ret <4 x i32> %v2
+}
+
+define <4 x i32> @vslide1up_4xi32_as_rotate_same_vec(<4 x i32> %v, i32 %b) {
+; CHECK-LABEL: vslide1up_4xi32_as_rotate_same_vec:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 1, e32, m4, tu, ma
+; CHECK-NEXT:    vmv1r.v v9, v8
+; CHECK-NEXT:    vmv.s.x v9, a0
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vmv.v.v v8, v9
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i32> %v, i32 %b, i64 0
+  %v2 = shufflevector <4 x i32> %v1, <4 x i32> %v, <4 x i32> <i32 0, i32 4, i32 5, i32 6>
+  ret <4 x i32> %v2
+}
+
+define <4 x i32> @vslide1up_4xi32_as_rotate_overlap_neg(<4 x i32> %v, i32 %b) {
+; CHECK-LABEL: vslide1up_4xi32_as_rotate_overlap_neg:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 2, e32, m1, tu, ma
+; CHECK-NEXT:    vmv.s.x v9, a0
+; CHECK-NEXT:    vslideup.vi v8, v9, 1
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vslidedown.vi v9, v8, 1
+; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vmv.v.v v8, v9
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i32> %v, i32 %b, i64 1
+  %v2 = shufflevector <4 x i32> %v1, <4 x i32> poison, <4 x i32> <i32 1, i32 0, i32 1, i32 2>
+  ret <4 x i32> %v2
+}
+
+define <4 x i1> @vslide1up_4xi1_as_rotate_neg(<4 x i1> %v, i1 %b) {
+; CHECK-LABEL: vslide1up_4xi1_as_rotate_neg:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 4, e8, mf4, ta, ma
+; CHECK-NEXT:    vmv.v.i v8, 0
+; CHECK-NEXT:    vmerge.vim v9, v8, 1, v0
+; CHECK-NEXT:    vmv.s.x v10, a0
+; CHECK-NEXT:    vslideup.vi v9, v10, 3
+; CHECK-NEXT:    vand.vi v9, v9, 1
+; CHECK-NEXT:    vmsne.vi v0, v9, 0
+; CHECK-NEXT:    vmerge.vim v8, v8, 1, v0
+; CHECK-NEXT:    vslidedown.vi v9, v8, 3
+; CHECK-NEXT:    vslideup.vi v9, v8, 1
+; CHECK-NEXT:    vmsne.vi v0, v9, 0
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i1> %v, i1 %b, i64 3
+  %v2 = shufflevector <4 x i1> %v1, <4 x i1> poison, <4 x i32> <i32 3, i32 0, i32 1, i32 2>
+  ret <4 x i1> %v2
+}
+
+define <4 x i32> @vslide1up_4xi32_as_rotate_multiuse_neg(<4 x i32> %v, i32 %b, ptr %p) {
+; CHECK-LABEL: vslide1up_4xi32_as_rotate_multiuse_neg:
+; CHECK:       # %bb.0:
+; CHECK-NEXT:    vsetivli zero, 1, e32, m4, ta, ma
+; CHECK-NEXT:    vmv1r.v v9, v8
+; CHECK-NEXT:    vmv.s.x v8, a0
+; CHECK-NEXT:    vsetivli zero, 4, e32, m1, ta, ma
+; CHECK-NEXT:    vslideup.vi v9, v8, 3
+; CHECK-NEXT:    vslidedown.vi v8, v9, 3
+; CHECK-NEXT:    vslideup.vi v8, v9, 1
+; CHECK-NEXT:    vse32.v v9, (a1)
+; CHECK-NEXT:    ret
+  %v1 = insertelement <4 x i32> %v, i32 %b, i64 3
+  store <4 x i32> %v1, ptr %p
+  %v2 = shufflevector <4 x i32> %v1, <4 x i32> poison, <4 x i32> <i32 3, i32 0, i32 1, i32 2>
+  ret <4 x i32> %v2
+}
